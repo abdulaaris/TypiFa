@@ -998,7 +998,7 @@
       });
 
       editor.addEventListener('keyup', (e) => {
-        if (!['Enter', 'Tab', 'Escape', 'Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) {
+        if (!['Enter', 'Tab', 'Escape', 'Control', 'Alt', 'Shift', 'Meta', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
           checkAndShowSuggestions();
         }
       });
@@ -1015,32 +1015,98 @@
         return (word && wordCharRegex.test(word)) ? { word, start, end } : null;
       }
 
+      // Bulletproof Caret & Word Coordinates Mirror Engine
+      let mirrorDiv = null;
+
+      function getCaretCoordinates(element, position) {
+        if (!element || position === undefined) return { top: 10, left: 10, lineHeight: 36 };
+
+        if (!mirrorDiv) {
+          mirrorDiv = document.createElement('div');
+          mirrorDiv.id = 'textarea-caret-mirror';
+          document.body.appendChild(mirrorDiv);
+        }
+
+        const style = window.getComputedStyle(element);
+        mirrorDiv.style.position = 'absolute';
+        mirrorDiv.style.top = '-9999px';
+        mirrorDiv.style.left = '-9999px';
+        mirrorDiv.style.visibility = 'hidden';
+        mirrorDiv.style.pointerEvents = 'none';
+        mirrorDiv.style.overflow = 'hidden';
+        mirrorDiv.style.boxSizing = style.boxSizing;
+        mirrorDiv.style.width = element.clientWidth + 'px';
+
+        const propertiesToCopy = [
+          'direction', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+          'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+          'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize',
+          'lineHeight', 'fontFamily', 'textAlign', 'textTransform', 'textIndent',
+          'letterSpacing', 'wordSpacing', 'tabSize', 'wordBreak', 'wordWrap'
+        ];
+
+        propertiesToCopy.forEach(prop => {
+          mirrorDiv.style[prop] = style[prop];
+        });
+
+        mirrorDiv.style.whiteSpace = 'pre-wrap';
+        mirrorDiv.style.wordWrap = 'break-word';
+
+        const textBefore = element.value.substring(0, position);
+        mirrorDiv.textContent = textBefore;
+
+        const span = document.createElement('span');
+        span.textContent = element.value.substring(position, position + 1) || '.';
+        mirrorDiv.appendChild(span);
+
+        const fontSize = parseFloat(style.fontSize) || 20;
+        const lineHeight = parseFloat(style.lineHeight) || (fontSize * 1.8);
+
+        const top = span.offsetTop - element.scrollTop;
+        const left = span.offsetLeft - element.scrollLeft;
+
+        return { top, left, lineHeight };
+      }
+
       let hideTimeoutId = null;
 
       function showSuggestions(candidateList) {
         if (hideTimeoutId) { clearTimeout(hideTimeoutId); hideTimeoutId = null; }
 
+        let displayList = [...candidateList];
+        if (displayList.length > 0 && displayList.length < 6 && activeWord && !displayList.includes(activeWord)) {
+          displayList.push(activeWord);
+        }
+
         suggestionList.innerHTML = '';
-        candidateList.forEach((cand, idx) => {
+        displayList.forEach((cand, idx) => {
           const li = document.createElement('li');
           const isSelected = idx === selectedCandidateIndex;
-          li.className = `candidate-item px-3 py-2 rounded-xl cursor-pointer flex items-center justify-between text-base font-semibold ${isSelected ? 'selected' : 'text-slate-200 hover:bg-emerald-500/10'}`;
-          li.innerHTML = `<span class="truncate tracking-wide">${cand}</span><span class="candidate-key-badge opacity-80 ml-2 shrink-0">${idx === 0 ? '↵' : idx + 1}</span>`;
+          li.className = `candidate-item px-3 py-2 rounded-xl cursor-pointer flex items-center gap-2.5 text-base font-semibold ${isSelected ? 'selected' : 'text-slate-200 hover:bg-emerald-500/10'}`;
+          li.innerHTML = `<span class="text-slate-400 text-xs font-mono shrink-0">${idx + 1}.</span><span class="truncate tracking-wide flex-1">${cand}</span>`;
           li.addEventListener('click', () => applyCandidate(cand));
           suggestionList.appendChild(li);
         });
 
-        const caretCoords = getCaretCoordinates(editor, editor.selectionStart);
-        const editorRect = editor.getBoundingClientRect();
-        const fontSize = parseInt(window.getComputedStyle(editor).fontSize) || 20;
-        const lineHeight = fontSize * 1.8;
-        let topPos = caretCoords.top + lineHeight + 6;
-        if (topPos + 220 > editorRect.height) topPos = Math.max(10, caretCoords.top - 220);
+        const activeStartPos = (activeWordStart !== undefined) ? activeWordStart : editor.selectionStart;
+        const wordCoords = getCaretCoordinates(editor, activeStartPos);
+        const containerRect = editor.parentElement ? editor.parentElement.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
         
+        const offsetTop = editor.offsetTop || 0;
+        const offsetLeft = editor.offsetLeft || 0;
+        const lineHeight = wordCoords.lineHeight || 36;
+        
+        // Solid, generous 35px gap directly below the line of text being typed!
+        let topPos = offsetTop + wordCoords.top + lineHeight + 35;
+        const boxHeight = 230;
+        if (topPos + boxHeight > containerRect.height) {
+          topPos = Math.max(10, offsetTop + wordCoords.top - boxHeight - 15);
+        }
+
         const screenWidth = window.innerWidth;
-        const boxWidth = Math.min(270, screenWidth - 24);
-        const maxLeft = Math.min(screenWidth - boxWidth - 12, editorRect.width - boxWidth);
-        const leftPos = Math.min(Math.max(caretCoords.left, 10), Math.max(10, maxLeft));
+        const boxWidth = Math.min(260, screenWidth - 24);
+        const maxLeft = Math.min(screenWidth - boxWidth - 16, containerRect.width - boxWidth - 10);
+        const leftPos = Math.min(Math.max(offsetLeft + wordCoords.left, 16), Math.max(16, maxLeft));
 
         suggestionBox.style.top = `${topPos}px`;
         suggestionBox.style.left = `${leftPos}px`;
@@ -1079,6 +1145,14 @@
           if (e.key === 'ArrowUp') { e.preventDefault(); selectedCandidateIndex = (selectedCandidateIndex - 1 + candidates.length) % candidates.length; showSuggestions(candidates); return; }
           if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); applyCandidate(candidates[selectedCandidateIndex]); return; }
           if (e.key === 'Escape') { hideSuggestions(); return; }
+          if (/^[1-6]$/.test(e.key)) {
+            const numIdx = parseInt(e.key, 10) - 1;
+            if (numIdx < candidates.length) {
+              e.preventDefault();
+              applyCandidate(candidates[numIdx]);
+              return;
+            }
+          }
         }
         if (e.ctrlKey || e.metaKey) {
           const key = e.key.toLowerCase();
