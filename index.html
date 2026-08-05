@@ -276,19 +276,33 @@
     /* Mobile Responsive Custom Overrides */
     @media (max-width: 768px) {
       #app-sidebar {
-        position: absolute !important;
+        position: fixed !important;
         top: 0;
         bottom: 0;
         left: 0;
-        z-index: 40 !important;
+        z-index: 45 !important;
         transform: translateX(-100%);
-        box-shadow: 20px 0 50px rgba(0, 0, 0, 0.7);
+        box-shadow: none !important;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       #app-sidebar.sidebar-open {
         transform: translateX(0) !important;
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.6) !important;
       }
       #suggestion-box {
-        max-width: calc(100vw - 24px) !important;
+        width: 220px !important;
+        max-width: calc(100vw - 20px) !important;
+        padding: 6px !important;
+        border-radius: 14px !important;
+      }
+      .candidate-item {
+        padding: 5px 8px !important;
+        font-size: 14px !important;
+        border-radius: 8px !important;
+      }
+      .candidate-key-badge {
+        font-size: 9px !important;
+        padding: 1px 4px !important;
       }
     }
 
@@ -378,7 +392,7 @@
     <!-- WORKSPACE BODY (Sidebar + Editor Area) -->
     <div class="flex flex-1 overflow-hidden relative">
       <!-- Mobile Sidebar Backdrop Overlay -->
-      <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-30 hidden transition-opacity"></div>
+      <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-30 hidden pointer-events-none transition-opacity"></div>
 
       <!-- SIDEBAR DRAWER -->
       <aside id="app-sidebar" class="w-72 glass-panel border-r flex flex-col shrink-0 transition-all duration-300 z-40 overflow-hidden">
@@ -1293,9 +1307,9 @@
         if (window.innerWidth <= 768) {
           sidebar.classList.toggle('sidebar-open');
           if (sidebar.classList.contains('sidebar-open')) {
-            sidebarBackdrop.classList.remove('hidden');
+            sidebarBackdrop.classList.remove('hidden', 'pointer-events-none');
           } else {
-            sidebarBackdrop.classList.add('hidden');
+            sidebarBackdrop.classList.add('hidden', 'pointer-events-none');
           }
         } else {
           sidebar.classList.toggle('-ml-72');
@@ -1305,7 +1319,7 @@
       sidebarToggleBtn?.addEventListener('click', toggleSidebar);
       sidebarBackdrop?.addEventListener('click', () => {
         sidebar.classList.remove('sidebar-open');
-        sidebarBackdrop.classList.add('hidden');
+        sidebarBackdrop.classList.add('hidden', 'pointer-events-none');
       });
 
       document.getElementById('new-doc-btn')?.addEventListener('click', () => loadDocumentToEditor(TypeifaStorage.createDocument('ಹೊಸ ದಸ್ತಾವೇಜು')));
