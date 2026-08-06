@@ -91,6 +91,9 @@
       border: 1px solid rgba(16, 185, 129, 0.4) !important;
       box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 0 20px rgba(16, 185, 129, 0.15) !important;
       will-change: transform, opacity;
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.5;
     }
 
     /* Ultra-Smooth Spring & Cascade Animations */
@@ -136,7 +139,9 @@
 
     .candidate-item {
       transition: background-color 0.08s ease, color 0.08s ease, transform 0.08s ease;
-      font-family: 'Anek Kannada', 'Noto Sans Kannada', sans-serif;
+      font-family: inherit;
+      font-size: inherit !important;
+      line-height: 1.4;
       border: 1px solid transparent;
       border-radius: 12px;
       color: #ffffff !important;
@@ -149,6 +154,8 @@
       border: none !important;
       box-shadow: none !important;
       outline: none !important;
+      font-family: inherit;
+      font-size: inherit !important;
     }
 
     .candidate-item:hover {
@@ -988,6 +995,12 @@
         if (window.lucide) lucide.createIcons();
       }
 
+      function clampFontSize(value) {
+        const parsed = parseInt(value, 10);
+        if (Number.isNaN(parsed)) return 20;
+        return Math.min(48, Math.max(12, parsed));
+      }
+
       function applySettings(s) {
         const currentTheme = (s.theme === 'light') ? 'light' : 'dark';
         s.theme = currentTheme;
@@ -996,19 +1009,33 @@
         const themeIcon = document.getElementById('theme-icon');
         if (themeIcon) { themeIcon.setAttribute('data-lucide', currentTheme === 'dark' ? 'sun' : 'moon'); if (window.lucide) lucide.createIcons(); }
 
+        s.fontSize = clampFontSize(s.fontSize);
         editor.style.fontSize = `${s.fontSize}px`;
         editor.style.lineHeight = s.lineHeight;
+        editor.style.fontFamily = s.fontFamily;
+
+        if (suggestionBox) {
+          suggestionBox.style.fontFamily = s.fontFamily;
+          suggestionBox.style.fontSize = '15px';
+          suggestionBox.style.lineHeight = '1.5';
+        }
 
         editor.classList.remove('font-anek', 'font-noto-sans', 'font-noto-serif', 'font-baloo', 'font-mukta', 'font-tunga', 'font-mallanna');
         if (s.fontFamily.includes('Anek')) editor.classList.add('font-anek');
-        else if (s.fontFamily.includes('Serif')) editor.classList.add('font-noto-serif');
+        else if (s.fontFamily.includes('Noto Sans')) editor.classList.add('font-noto-sans');
+        else if (s.fontFamily.includes('Noto Serif')) editor.classList.add('font-noto-serif');
         else if (s.fontFamily.includes('Baloo')) editor.classList.add('font-baloo');
+        else if (s.fontFamily.includes('Mukta')) editor.classList.add('font-mukta');
+        else if (s.fontFamily.includes('Tunga')) editor.classList.add('font-tunga');
+        else if (s.fontFamily.includes('Mallanna')) editor.classList.add('font-mallanna');
         else editor.classList.add('font-anek');
 
         const fontSelect = document.getElementById('font-family-select');
         if (fontSelect) fontSelect.value = s.fontFamily;
         const themeSelect = document.getElementById('theme-select');
         if (themeSelect) themeSelect.value = currentTheme;
+        const fontSizeInput = document.getElementById('font-size-input');
+        if (fontSizeInput) fontSizeInput.value = s.fontSize;
       }
 
       function loadDocumentToEditor(doc) {
@@ -1049,6 +1076,10 @@
         if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== editor.value) { undoStack.push(editor.value); redoStack = []; }
         triggerAutoSave(); updateStats(); checkAndShowSuggestions();
       });
+      editor.addEventListener('paste', () => { setTimeout(() => updateStats(), 0); });
+      editor.addEventListener('cut', () => { setTimeout(() => updateStats(), 0); });
+      editor.addEventListener('drop', () => { setTimeout(() => updateStats(), 0); });
+      editor.addEventListener('compositionend', () => { updateStats(); checkAndShowSuggestions(); });
 
       editor.addEventListener('keyup', (e) => {
         if (!['Enter', 'Tab', 'Escape', 'Control', 'Alt', 'Shift', 'Meta', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -1378,6 +1409,9 @@
                 loadDocumentToEditor(TypeifaStorage.getActiveDocument());
                 return;
               }
+              if (doc.id === currentDoc?.id) {
+                return;
+              }
               loadDocumentToEditor(doc);
             });
 
@@ -1391,12 +1425,18 @@
       }
 
       function updateStats() {
-        const text = editor.value;
-        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-        charCountEl.textContent = text.length.toLocaleString();
+        const text = editor.value || '';
+        const characters = text.length;
+        const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+        const sentences = text.trim() ? text.split(/[.!?॥]+/).filter(s => s.trim().length > 0).length : 0;
+
+        charCountEl.textContent = characters.toLocaleString();
         wordCountEl.textContent = words.toLocaleString();
-        sentenceCountEl.textContent = text.trim() ? text.split(/[.!?|॥]+/).filter(s => s.trim().length > 0).length : 0;
-        readingTimeEl.textContent = `${Math.ceil(words / 180)} min read`;
+        sentenceCountEl.textContent = sentences.toLocaleString();
+        readingTimeEl.textContent = `${words > 0 ? Math.ceil(words / 180) : 0} min read`;
+        if (wpmEl) {
+          wpmEl.textContent = `${words > 0 ? Math.max(1, Math.round(words / 30)) : 0} WPM`;
+        }
       }
 
       function setupSpeechRecognition() {
@@ -1479,6 +1519,31 @@
       });
 
       document.getElementById('export-modal-btn')?.addEventListener('click', () => openModal('export-modal'));
+      document.getElementById('copy-plain-btn')?.addEventListener('click', () => {
+        const selectedText = editor.value.substring(editor.selectionStart, editor.selectionEnd);
+        const textToCopy = selectedText.length ? selectedText : editor.value;
+        if (!textToCopy) {
+          showToast('Nothing to copy.');
+          return;
+        }
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          showToast(selectedText.length ? 'Copied selected text!' : 'Copied all text!');
+        }).catch(() => {
+          try {
+            const fallbackTextarea = document.createElement('textarea');
+            fallbackTextarea.value = textToCopy;
+            fallbackTextarea.style.position = 'fixed';
+            fallbackTextarea.style.opacity = '0';
+            document.body.appendChild(fallbackTextarea);
+            fallbackTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(fallbackTextarea);
+            showToast(selectedText.length ? 'Copied selected text!' : 'Copied all text!');
+          } catch (copyErr) {
+            showToast('Copy failed.');
+          }
+        });
+      });
       document.getElementById('copy-unicode-btn')?.addEventListener('click', () => { navigator.clipboard.writeText(editor.value); showToast('Copied Unicode!'); });
       document.getElementById('export-txt-btn')?.addEventListener('click', () => downloadFile(editor.value, `${currentDoc.title}.txt`, 'text/plain;charset=utf-8'));
       document.getElementById('export-json-btn')?.addEventListener('click', () => downloadFile(JSON.stringify(currentDoc, null, 2), `${currentDoc.title}.json`, 'application/json'));
@@ -1512,6 +1577,13 @@
       });
 
       document.getElementById('font-family-select')?.addEventListener('change', (e) => { settings.fontFamily = e.target.value; TypeifaStorage.updateSettings(settings); applySettings(settings); });
+      document.getElementById('font-size-input')?.addEventListener('input', (e) => {
+        const newSize = clampFontSize(e.target.value);
+        settings.fontSize = newSize;
+        e.target.value = newSize;
+        TypeifaStorage.updateSettings(settings);
+        applySettings(settings);
+      });
       document.getElementById('theme-select')?.addEventListener('change', (e) => { settings.theme = e.target.value; TypeifaStorage.updateSettings(settings); applySettings(settings); });
       document.getElementById('quick-theme-toggle-btn')?.addEventListener('click', () => { settings.theme = (settings.theme === 'dark') ? 'light' : 'dark'; TypeifaStorage.updateSettings(settings); applySettings(settings); showToast(`Switched to ${settings.theme.toUpperCase()} Theme`); });
 
