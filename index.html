@@ -329,10 +329,10 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden selection:bg-indigo-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white">
 
   <!-- MAIN APP CONTAINER -->
-  <div class="flex flex-col h-screen overflow-hidden">
+  <div class="flex flex-col h-screen">
 
     <!-- TOP NAVBAR / HEADER -->
     <header class="glass-panel border-b px-2.5 sm:px-4 py-2 flex items-center justify-between z-30 shrink-0 gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
@@ -404,7 +404,7 @@
     </header>
 
     <!-- WORKSPACE BODY (Sidebar + Editor Area) -->
-    <div class="flex flex-1 overflow-hidden relative">
+    <div class="flex flex-1 min-h-0 overflow-hidden relative">
       <!-- Mobile Sidebar Backdrop Overlay -->
       <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-30 hidden pointer-events-none transition-opacity"></div>
 
@@ -492,6 +492,10 @@
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
+            <a href="https://ifadesign.vercel.app/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-2" title="ನಮ್ಮ ವೆಬ್‌ಸೈಟ್">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <span>ನಮ್ಮ ವೆಬ್‌ಸೈಟ್</span>
+            </a>
           </div>
         </div>
 
@@ -535,6 +539,53 @@
 
     </div>
   </div>
+  <!-- /MAIN APP CONTAINER (fills first viewport, h-screen) -->
+
+  <!-- NORMAL PAGE FOOTER: sits below the app in normal flow, only reachable by scrolling down -->
+  <footer id="page-footer" class="w-full bg-slate-950 border-t border-slate-900 text-slate-400 py-10 text-xs" style="background-color: #020617 !important;">
+    <div class="max-w-6xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-4 gap-6">
+      <div>
+        <h3 class="text-sm font-semibold text-white mb-3">RESOURCES</h3>
+        <ul class="space-y-2 text-slate-400">
+          <li><a href="#" class="hover:text-white">Application</a></li>
+          <li><a href="#" class="hover:text-white">Documentation</a></li>
+          <li><a href="#" class="hover:text-white">Systems</a></li>
+          <li><a href="#" class="hover:text-white">FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-white mb-3">OUR WEBSITES</h3>
+        <ul class="space-y-2 text-slate-400">
+          <li><a href="https://ifadesign.vercel.app/" target="_blank" rel="noopener noreferrer" class="hover:text-white">i-Fa Design</a></li>
+          <li><a href="https://linkifa.vercel.app/" target="_blank" rel="noopener noreferrer" class="hover:text-white">LinkiFa</a></li>
+          <li><a href="https://colorifa.vercel.app/" target="_blank" rel="noopener noreferrer" class="hover:text-white">ColoriFa</a></li>
+          <li><a href="#" target="_blank" rel="noopener noreferrer" class="hover:text-white">LedgiFa</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-white mb-3">COMPANY</h3>
+        <ul class="space-y-2 text-slate-400">
+          <li><a href="#" class="hover:text-white">About Us</a></li>
+          <li><a href="#" class="hover:text-white">Blog</a></li>
+          <li><a href="#" class="hover:text-white">Partnerships</a></li>
+          <li><a href="#" class="hover:text-white">Careers</a></li>
+          <li><a href="#" class="hover:text-white">Press</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-white mb-3">SOCIAL</h3>
+        <ul class="space-y-2 text-slate-400">
+          <li><a href="https://www.facebook.com/profile.php?id=61573635477158&sk=directory_intro" target="_blank" rel="noopener noreferrer" class="hover:text-white">Facebook</a></li>
+          <li><a href="#" target="_blank" rel="noopener noreferrer" class="hover:text-white">Twitter</a></li>
+          <li><a href="https://www.instagram.com/i.fa_design/" target="_blank" rel="noopener noreferrer" class="hover:text-white">Instagram</a></li>
+          <li><a href="#" target="_blank" rel="noopener noreferrer" class="hover:text-white">LinkedIn</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="max-w-6xl mx-auto px-4 mt-6 border-t border-slate-800 pt-4 text-slate-500 text-center">
+      <span>TypiFa · Professional Kannada typing and transliteration editor</span>
+    </div>
+  </footer>
 
   <!-- GLOBAL TOAST NOTIFICATION CONTAINER -->
   <div id="global-toast" class="fixed bottom-6 right-6 z-50 hidden transform transition-all duration-300 translate-y-10 opacity-0 bg-indigo-600 text-white px-4 py-2.5 rounded-xl shadow-xl font-medium text-sm flex items-center gap-2">
@@ -957,6 +1008,7 @@
     /* 3. App Controller */
     document.addEventListener('DOMContentLoaded', () => {
       const editor = document.getElementById('main-editor');
+      const editorContainer = document.getElementById('editor-container');
       const suggestionBox = document.getElementById('suggestion-box');
       const suggestionList = document.getElementById('suggestion-list');
       const langToggleBtn = document.getElementById('lang-toggle-btn');
