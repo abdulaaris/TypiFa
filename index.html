@@ -1151,16 +1151,35 @@
         const activeStartPos = (activeWordStart !== undefined) ? activeWordStart : editor.selectionStart;
         const wordCoords = getCaretCoordinates(editor, activeStartPos);
         const containerRect = editor.parentElement ? editor.parentElement.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
-        
+
         const offsetTop = editor.offsetTop || 0;
         const offsetLeft = editor.offsetLeft || 0;
         const lineHeight = wordCoords.lineHeight || 36;
-        
-        // Solid, generous 35px gap directly below the line of text being typed!
-        let topPos = offsetTop + wordCoords.top + lineHeight + 35;
-        const boxHeight = 230;
-        if (topPos + boxHeight > containerRect.height) {
-          topPos = Math.max(10, offsetTop + wordCoords.top - boxHeight - 15);
+        const lineTop = offsetTop + wordCoords.top;
+        const lineBottom = lineTop + lineHeight;
+        const gap = 14;
+
+        // Show off-screen first so we can measure the REAL rendered height
+        // (candidate count changes the height — a hardcoded guess drifts).
+        suggestionBox.classList.remove('hidden');
+        suggestionBox.style.visibility = 'hidden';
+        const boxHeight = suggestionBox.offsetHeight || 230;
+
+        const spaceBelow = containerRect.height - lineBottom - gap;
+        const spaceAbove = lineTop - gap;
+
+        let topPos;
+        if (spaceBelow >= boxHeight) {
+          // Fits cleanly below the line being typed — never overlaps it.
+          topPos = lineBottom + gap;
+        } else if (spaceAbove >= boxHeight) {
+          // Not enough room below (e.g. last line of a long doc) — flip above,
+          // still never overlapping the active line.
+          topPos = lineTop - gap - boxHeight;
+        } else if (spaceBelow >= spaceAbove) {
+          topPos = Math.max(8, containerRect.height - boxHeight - 8);
+        } else {
+          topPos = 8;
         }
 
         const screenWidth = window.innerWidth;
@@ -1170,7 +1189,7 @@
 
         suggestionBox.style.top = `${topPos}px`;
         suggestionBox.style.left = `${leftPos}px`;
-        suggestionBox.classList.remove('hidden');
+        suggestionBox.style.visibility = '';
       }
 
       function hideSuggestions() {
@@ -1189,14 +1208,6 @@
         editor.setSelectionRange(newCaretPos, newCaretPos);
         editor.focus();
         hideSuggestions(); triggerAutoSave(); updateStats();
-      }
-
-      function getCaretCoordinates(element, position) {
-        const textBeforeCaret = element.value.substr(0, position);
-        const lines = textBeforeCaret.split('\n');
-        const fontSize = parseInt(window.getComputedStyle(element).fontSize) || 20;
-        const lineHeight = fontSize * 1.8;
-        return { top: (lines.length - 1) * lineHeight - element.scrollTop + 10, left: lines[lines.length - 1].length * (fontSize * 0.55) + 15 };
       }
 
       editor.addEventListener('keydown', (e) => {
