@@ -13,6 +13,7 @@
   <!-- Tailwind CSS & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Google Fonts Import -->
   <style>
@@ -306,6 +307,12 @@
       }
     }
 
+    html, body {
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -315,7 +322,7 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 flex flex-col min-h-screen selection:bg-indigo-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden selection:bg-indigo-500 selection:text-white">
 
   <!-- MAIN APP CONTAINER -->
   <div class="flex flex-col h-screen overflow-hidden">
@@ -586,6 +593,38 @@
     </div>
   </div>
 
+  <!-- STYLISH CLEAR PAGE CONFIRMATION MODAL -->
+  <div id="confirm-clear-modal" class="modal-container fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-50 p-4 transition-all duration-200">
+    <div class="glass-panel border border-slate-700/60 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 relative">
+      <button class="modal-close-btn absolute right-4 top-4 text-slate-400 hover:text-white transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+          <i data-lucide="trash-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-100">Page All Clear ಮಾಡಬೇಕೇ?</h3>
+          <p class="text-xs text-slate-400 mt-0.5">ಈ ಎಡಿಟರ್‌ನಲ್ಲಿರುವ ಎಲ್ಲಾ ಅಕ್ಷರಗಳನ್ನು ಅಳಿಸಿಹಾಕಲು ಬಯಸುವಿರಾ?</p>
+        </div>
+      </div>
+
+      <div class="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3.5 text-xs text-rose-300 flex items-start gap-2.5">
+        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-400"></i>
+        <span>ಸೂಚನೆ: ಈ ಕೃತ್ಯದಿಂದ ಈ ಪೇಜ್‌ನಲ್ಲಿ ಬರೆದ ಎಲ್ಲಾ ಪಠ್ಯಗಳು ಸಂಪೂರ್ಣವಾಗಿ ಖಾಲಿಯಾಗುತ್ತವೆ.</span>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button id="cancel-clear-btn" class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-semibold transition-all">
+          ರದ್ದುಮಾಡಿ (Cancel)
+        </button>
+        <button id="confirm-clear-btn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white text-xs font-bold shadow-lg shadow-rose-600/30 transition-all flex items-center gap-1.5">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>ಹೌದು, Clear ಮಾಡಿ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KANNADA SYMBOLS MODAL -->
   <div id="symbols-modal" class="modal-container fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-50 p-4">
     <div class="glass-panel border rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
       <button class="modal-close-btn absolute right-4 top-4 text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -854,7 +893,7 @@
       const SETTINGS_KEY = 'typeifa_settings_v1';
       const ANALYTICS_KEY = 'typeifa_analytics_v1';
 
-      const DEFAULT_SETTINGS = { theme: 'dark', fontFamily: 'Anek Kannada', fontSize: 20, lineHeight: 1.8, letterSpacing: 0, autoSave: true, typingSuggestions: true, voiceLanguage: 'kn-IN' };
+      const DEFAULT_SETTINGS = { theme: 'light', fontFamily: 'Anek Kannada', fontSize: 20, lineHeight: 1.8, letterSpacing: 0, autoSave: true, typingSuggestions: true, voiceLanguage: 'kn-IN' };
       const WELCOME_DOC = { id: 'doc-welcome-1', title: 'ನಮಸ್ಕಾರ - TypiFa', content: 'ನಮಸ್ಕಾರ! TypiFa ಕನ್ನಡ ಟೈಪಿಂಗ್ ಟೂಲ್‌ಗೆ ಸ್ವಾಗತ.\n\nಇಲ್ಲಿ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿದಂತೆ instantly ಕನ್ನಡಕ್ಕೆ ಪರಿವರ್ತನೆಯಾಗುತ್ತದೆ.\n\nಉದಾಹರಣೆ:\nnamaskara → ನಮಸ್ಕಾರ\nkannada → ಕನ್ನಡ\nbengaluru → ಬೆಂಗಳೂರು', isFavorite: true, isPinned: true, isTrash: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
 
       function init() {
@@ -871,20 +910,31 @@
       function getActiveDocument() {
         const docs = getAllDocuments();
         const activeId = getActiveDocumentId();
-        return docs.find(d => d.id === activeId && !d.isTrash) || docs.find(d => !d.isTrash) || createDocument('ಹೊಸ ದಸ್ತಾವೇಜು');
+        return docs.find(d => d.id === activeId && !d.isTrash) || docs.find(d => !d.isTrash) || createDocument('File 1');
       }
 
-      function createDocument(title = 'Untitled Document', content = '') {
+      function createDocument(title = 'File 1', content = '') {
         const docs = getAllDocuments();
-        const newDoc = { id: 'doc-' + Date.now(), title, content, isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        const docNum = docs.filter(d => !d.isTrash).length + 1;
+        const finalTitle = (!title || title === 'File 1' || title === 'Untitled Document' || title.includes('ಹೊಸ ದಸ್ತಾವೇಜು')) ? `File ${docNum}` : title;
+        const newDoc = { id: 'doc-' + Date.now(), title: finalTitle, content, isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         docs.unshift(newDoc); saveAllDocuments(docs); setActiveDocumentId(newDoc.id); return newDoc;
       }
 
       function updateDocument(id, updates) {
         const docs = getAllDocuments();
-        const idx = docs.findIndex(d => d.id === id);
-        if (idx !== -1) { docs[idx] = { ...docs[idx], ...updates, updatedAt: new Date().toISOString() }; saveAllDocuments(docs); return docs[idx]; }
-        return null;
+        let idx = docs.findIndex(d => d.id === id);
+        if (idx !== -1) {
+          docs[idx] = { ...docs[idx], ...updates, updatedAt: new Date().toISOString() };
+        } else {
+          const docNum = docs.filter(d => !d.isTrash).length + 1;
+          const newDoc = { id: id || ('doc-' + Date.now()), title: `File ${docNum}`, content: '', isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), ...updates, updatedAt: new Date().toISOString() };
+          docs.unshift(newDoc);
+          idx = 0;
+        }
+        saveAllDocuments(docs);
+        setActiveDocumentId(docs[idx].id);
+        return docs[idx];
       }
 
       function toggleFavoriteDocument(id) { const docs = getAllDocuments(); const doc = docs.find(d => d.id === id); if (doc) { doc.isFavorite = !doc.isFavorite; saveAllDocuments(docs); } }
@@ -963,11 +1013,14 @@
 
       function loadDocumentToEditor(doc) {
         if (!doc) return;
+        if (currentDoc && currentDoc.id !== doc.id) {
+          saveDocumentNow();
+        }
         currentDoc = doc;
         TypeifaStorage.setActiveDocumentId(doc.id);
-        docTitleInput.value = doc.title;
-        editor.value = doc.content;
-        undoStack = [doc.content]; redoStack = [];
+        docTitleInput.value = doc.title || 'Untitled Document';
+        editor.value = doc.content || '';
+        undoStack = [doc.content || '']; redoStack = [];
         updateStats(); renderDocumentList();
       }
 
@@ -1073,13 +1126,20 @@
       function showSuggestions(candidateList) {
         if (hideTimeoutId) { clearTimeout(hideTimeoutId); hideTimeoutId = null; }
 
-        let displayList = [...candidateList];
-        if (displayList.length > 0 && displayList.length < 6 && activeWord && !displayList.includes(activeWord)) {
+        // Take top Kannada candidates (up to 5) excluding exact activeWord if present
+        let displayList = candidateList.filter(item => item && item.toLowerCase() !== activeWord.toLowerCase());
+        displayList = displayList.slice(0, 5);
+
+        // ALWAYS append the exact typed English word as the VERY LAST candidate item
+        if (activeWord) {
           displayList.push(activeWord);
         }
 
+        // Sync global candidates with rendered displayList
+        candidates = displayList;
+
         suggestionList.innerHTML = '';
-        displayList.forEach((cand, idx) => {
+        candidates.forEach((cand, idx) => {
           const li = document.createElement('li');
           const isSelected = idx === selectedCandidateIndex;
           li.className = `candidate-item px-3 py-2 rounded-xl cursor-pointer flex items-center gap-2.5 text-base font-semibold ${isSelected ? 'selected' : 'text-slate-200 hover:bg-emerald-500/10'}`;
@@ -1176,17 +1236,29 @@
         if (!settings.autoSave) return;
         saveStatus.textContent = 'Saving...';
         if (autoSaveTimeout) clearTimeout(autoSaveTimeout);
-        autoSaveTimeout = setTimeout(() => saveDocumentNow(), 600);
+        autoSaveTimeout = setTimeout(() => saveDocumentNow(), 300);
       }
 
+      let isSaving = false;
+
       function saveDocumentNow() {
-        if (!currentDoc) return;
-        currentDoc.title = docTitleInput.value.trim() || 'Untitled Document';
-        currentDoc.content = editor.value;
-        TypeifaStorage.updateDocument(currentDoc.id, { title: currentDoc.title, content: currentDoc.content });
-        saveStatus.textContent = 'Saved ✓';
-        renderDocumentList();
+        if (isSaving || !currentDoc) return;
+        isSaving = true;
+        try {
+          currentDoc.title = docTitleInput.value.trim() || 'Untitled Document';
+          currentDoc.content = editor.value;
+          TypeifaStorage.updateDocument(currentDoc.id, { title: currentDoc.title, content: currentDoc.content });
+          if (saveStatus) saveStatus.textContent = 'Saved ✓';
+        } finally {
+          isSaving = false;
+        }
       }
+
+      window.addEventListener('beforeunload', () => saveDocumentNow());
+      window.addEventListener('blur', () => saveDocumentNow());
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveDocumentNow();
+      });
 
       docTitleInput.addEventListener('input', triggerAutoSave);
       document.getElementById('header-rename-btn')?.addEventListener('click', () => { docTitleInput.focus(); docTitleInput.select(); });
@@ -1330,6 +1402,55 @@
         }
       }
 
+      document.getElementById('ocr-btn')?.addEventListener('click', () => openModal('ocr-modal'));
+
+      const ocrFileInput = document.getElementById('ocr-file-input');
+      const ocrPreviewContainer = document.getElementById('ocr-preview-container');
+      const ocrPreviewImg = document.getElementById('ocr-preview-img');
+      const ocrResultText = document.getElementById('ocr-result-text');
+      const ocrInsertBtn = document.getElementById('ocr-insert-btn');
+
+      if (ocrFileInput) {
+        ocrFileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = async (re) => {
+            if (ocrPreviewImg) ocrPreviewImg.src = re.target.result;
+            if (ocrPreviewContainer) ocrPreviewContainer.classList.remove('hidden');
+            if (ocrResultText) ocrResultText.textContent = 'Scanning Kannada text from image... (ದಯವಿಟ್ಟು ಕಾಯಿರಿ)';
+
+            try {
+              if (window.Tesseract) {
+                const worker = await Tesseract.createWorker('kan');
+                const ret = await worker.recognize(re.target.result);
+                await worker.terminate();
+                if (ocrResultText) ocrResultText.textContent = ret.data.text.trim() || 'No Kannada text detected in image.';
+              } else {
+                if (ocrResultText) ocrResultText.textContent = 'OCR Library loading... Please try again.';
+              }
+            } catch (err) {
+              if (ocrResultText) ocrResultText.textContent = 'ಕನ್ನಡ ಪಠ್ಯ ಎಕ್ಸ್‌ಟ್ರಾಕ್ಟ್ ಮಾಡುವಲ್ಲಿ ದೋಷವಾಗಿದೆ. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟವಾದ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.';
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (ocrInsertBtn) {
+        ocrInsertBtn.addEventListener('click', () => {
+          const extractedText = ocrResultText ? ocrResultText.textContent : '';
+          if (extractedText && !extractedText.includes('Scanning')) {
+            editor.value += (editor.value ? '\n' : '') + extractedText;
+            triggerAutoSave();
+            updateStats();
+            closeModal('ocr-modal');
+            showToast('Inserted OCR Kannada Text ✨');
+          }
+        });
+      }
+
       document.getElementById('voice-typing-btn')?.addEventListener('click', () => openModal('voice-modal'));
       document.getElementById('toggle-mic-btn')?.addEventListener('click', () => {
         if (!recognition) { showToast('Speech recognition not supported.'); return; }
@@ -1360,6 +1481,16 @@
         const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
         showToast(`Downloaded ${filename}`);
       }
+
+      document.getElementById('clear-editor-btn')?.addEventListener('click', () => openModal('confirm-clear-modal'));
+      document.getElementById('cancel-clear-btn')?.addEventListener('click', () => closeModal('confirm-clear-modal'));
+      document.getElementById('confirm-clear-btn')?.addEventListener('click', () => {
+        editor.value = '';
+        saveDocumentNow();
+        updateStats();
+        closeModal('confirm-clear-modal');
+        showToast('Page All Cleared ✨');
+      });
 
       document.getElementById('symbols-btn')?.addEventListener('click', () => openModal('symbols-modal'));
       document.querySelectorAll('.symbol-item').forEach(btn => {
@@ -1396,7 +1527,39 @@
         sidebarBackdrop.classList.add('hidden', 'pointer-events-none');
       });
 
-      document.getElementById('new-doc-btn')?.addEventListener('click', () => loadDocumentToEditor(TypeifaStorage.createDocument('ಹೊಸ ದಸ್ತಾವೇಜು')));
+      function showCenterBlackToast(msg) {
+        let toast = document.getElementById('center-toast');
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.id = 'center-toast';
+          toast.className = 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-black border border-neutral-800 text-white px-5 py-3 rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-pop-in shadow-black/90';
+          toast.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 text-amber-400 shrink-0"></i><span class="text-white font-bold tracking-wide">${msg}</span>`;
+          document.body.appendChild(toast);
+        } else {
+          toast.querySelector('span').textContent = msg;
+          toast.classList.remove('hidden');
+        }
+        if (window.lucide) lucide.createIcons();
+
+        if (toast.timeoutId) clearTimeout(toast.timeoutId);
+        toast.timeoutId = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2200);
+      }
+
+      document.getElementById('new-doc-btn')?.addEventListener('click', () => {
+        const currentContent = (editor ? editor.value : '').trim();
+        if (currentContent === '') {
+          showCenterBlackToast('ನೀವು ಈಗಾಗಲೇ ಹೊಸ ಪುಟದಲ್ಲಿದ್ದೀರಿ');
+          if (editor) editor.focus();
+          return;
+        }
+        saveDocumentNow();
+        const docCount = TypeifaStorage.getAllDocuments().filter(d => !d.isTrash).length + 1;
+        const newDoc = TypeifaStorage.createDocument(`File ${docCount}`);
+        loadDocumentToEditor(newDoc);
+        showToast('Created New Document ✨');
+      });
       document.getElementById('admin-btn')?.addEventListener('click', () => openModal('admin-modal'));
       document.getElementById('settings-btn')?.addEventListener('click', () => openModal('settings-modal'));
       document.getElementById('shortcuts-btn')?.addEventListener('click', () => openModal('shortcuts-modal'));
@@ -1405,12 +1568,33 @@
       function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); document.getElementById(id)?.classList.remove('flex'); }
       document.querySelectorAll('.modal-close-btn').forEach(btn => btn.addEventListener('click', () => btn.closest('.modal-container')?.classList.add('hidden')));
 
-      function showToast(msg) {
+      function showToast(msg, type = 'info') {
         const toast = document.getElementById('global-toast');
         if (!toast) return;
+        const icon = toast.querySelector('.toast-icon');
+        
+        if (type === 'warning') {
+          toast.className = 'fixed bottom-6 right-6 z-50 bg-slate-950 border border-amber-500/50 text-amber-300 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transition-all duration-300 font-semibold text-xs shadow-amber-500/10 animate-pop-in';
+          if (icon) {
+            icon.setAttribute('data-lucide', 'alert-circle');
+            icon.className = 'w-4 h-4 text-amber-400 toast-icon';
+          }
+        } else {
+          toast.className = 'fixed bottom-6 right-6 z-50 bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transition-all duration-300 font-semibold text-xs';
+          if (icon) {
+            icon.setAttribute('data-lucide', 'info');
+            icon.className = 'w-4 h-4 text-indigo-400 toast-icon';
+          }
+        }
+
         toast.querySelector('span').textContent = msg;
-        toast.classList.remove('hidden', 'translate-y-10', 'opacity-0'); toast.classList.add('translate-y-0', 'opacity-100');
-        setTimeout(() => { toast.classList.remove('translate-y-0', 'opacity-100'); toast.classList.add('translate-y-10', 'opacity-0'); setTimeout(() => toast.classList.add('hidden'), 300); }, 2000);
+        if (window.lucide) lucide.createIcons();
+        toast.classList.remove('hidden');
+
+        if (toast.timeoutId) clearTimeout(toast.timeoutId);
+        toast.timeoutId = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2600);
       }
 
       function escapeHtml(str) { return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
