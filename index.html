@@ -38117,14 +38117,15 @@ const MalayalamEngine = (() => {
       function getActiveDocument() {
         const docs = getAllDocuments();
         const activeId = getActiveDocumentId();
-        return docs.find(d => d.id === activeId && !d.isTrash) || docs.find(d => !d.isTrash) || createDocument('File 1');
+        return docs.find(d => d.id === activeId && !d.isTrash) || docs.find(d => !d.isTrash) || createDocument('Untitled Document');
       }
 
-      function createDocument(title = 'File 1', content = '') {
+      function createDocument(title = 'Untitled Document', content = '') {
         const docs = getAllDocuments();
-        const docNum = docs.filter(d => !d.isTrash).length + 1;
-        const finalTitle = (!title || title === 'File 1' || title === 'Untitled Document' || title.includes('ಹೊಸ ದಸ್ತಾವೇಜು')) ? `File ${docNum}` : title;
-        const newDoc = { id: 'doc-' + Date.now(), title: finalTitle, content, isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        // No File 01/02 naming: new docs start Untitled, and saveDocumentNow
+        // renames them from the field's first word (see getFirstWord below).
+        const finalTitle = (!title || /^File \d+$/i.test(title.trim()) || title.includes('ಹೊಸ ದಸ್ತಾವೇಜು')) ? 'Untitled Document' : title;
+        const newDoc = { id: 'doc-' + Date.now(), title: finalTitle, titleAuto: true, content, isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         docs.unshift(newDoc); saveAllDocuments(docs); setActiveDocumentId(newDoc.id); return newDoc;
       }
 
@@ -38134,8 +38135,7 @@ const MalayalamEngine = (() => {
         if (idx !== -1) {
           docs[idx] = { ...docs[idx], ...updates, updatedAt: new Date().toISOString() };
         } else {
-          const docNum = docs.filter(d => !d.isTrash).length + 1;
-          const newDoc = { id: id || ('doc-' + Date.now()), title: `File ${docNum}`, content: '', isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), ...updates, updatedAt: new Date().toISOString() };
+          const newDoc = { id: id || ('doc-' + Date.now()), title: 'Untitled Document', content: '', isFavorite: false, isPinned: false, isTrash: false, createdAt: new Date().toISOString(), ...updates, updatedAt: new Date().toISOString() };
           docs.unshift(newDoc);
           idx = 0;
         }
@@ -38203,6 +38203,37 @@ const MalayalamEngine = (() => {
       function loadPageContent(mode) {
         return pageContents[mode] || '';
       }
+      // File name from first word: no File 01/02. First non-empty word in the
+      // field, with leading/trailing punctuation stripped (Kannada, Malayalam
+      // and English letters/digits kept). Returns '' if no word exists.
+      function getFirstWord(text) {
+        if (!text) return '';
+        const tokens = text.trim().split(/\s+/);
+        for (let ti = 0; ti < tokens.length; ti++) {
+          const cleaned = tokens[ti].replace(/^[^A-Za-z0-9\u0C80-\u0CFF\u0D00-\u0D7F]+/, '').replace(/[^A-Za-z0-9\u0C80-\u0CFF\u0D00-\u0D7F]+$/, '');
+          if (cleaned) return cleaned;
+        }
+        return '';
+      }
+      function getFirstWordForTitle() {
+        // Current page first, then other pages, so a title is found even if
+        // the current page is empty at save time.
+        const candidates = [editor ? editor.value : '', pageContents.kannada, pageContents.malayalam, pageContents.english];
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const fw = getFirstWord(candidates[ci]);
+          if (fw) return fw;
+        }
+        return '';
+      }
+      function isGenericTitle(t) {
+        if (!t) return true;
+        const s = t.trim();
+        return s === '' || s === 'Untitled Document' || /^File \d+$/i.test(s) || s.includes('ಹೊಸ ದಸ್ತಾವೇಜು');
+      }
+      // True while the title is auto-derived from the first word. Manual rename
+      // (header title input or inline rename in the doc list) sets this false,
+      // after which autosave never overwrites the user's title.
+      let currentTitleAuto = true;
       let candidates = [];
       let selectedCandidateIndex = 0;
       let activeWordStart = 0;
@@ -38277,13 +38308,25 @@ const MalayalamEngine = (() => {
         }
         currentDoc = doc;
         TypeifaStorage.setActiveDocumentId(doc.id);
-        docTitleInput.value = doc.title || 'Untitled Document';
         pageContents = {
           kannada: doc.content || '',
           malayalam: doc.contentMalayalam || '',
           english: doc.contentEnglish || ''
         };
         editor.value = loadPageContent(currentMode());
+        // Auto-title: old File N docs and auto-titled docs get the first word
+        // as title on load, so the sidebar/header never show File 01/02 again.
+        currentTitleAuto = (doc.titleAuto === true) || (doc.titleAuto !== false && isGenericTitle(doc.title));
+        let loadTitle = doc.title || 'Untitled Document';
+        if (currentTitleAuto) {
+          const fw = getFirstWordForTitle();
+          if (fw && fw !== loadTitle) {
+            loadTitle = fw;
+            TypeifaStorage.updateDocument(doc.id, { title: loadTitle, titleAuto: true });
+          }
+        }
+        docTitleInput.value = loadTitle;
+        currentDoc.title = loadTitle;
         undoStack = [editor.value]; redoStack = [];
         updateStats(); renderDocumentList();
       }
@@ -38734,11 +38777,22 @@ const MalayalamEngine = (() => {
         isSaving = true;
         try {
           saveCurrentPageToMap();
-          currentDoc.title = docTitleInput.value.trim() || 'Untitled Document';
+          if (currentTitleAuto) {
+            const fw = getFirstWordForTitle();
+            if (fw) {
+              currentDoc.title = fw;
+              if (docTitleInput.value !== fw) docTitleInput.value = fw;
+            } else {
+              currentDoc.title = docTitleInput.value.trim() || 'Untitled Document';
+            }
+          } else {
+            currentDoc.title = docTitleInput.value.trim() || 'Untitled Document';
+          }
+          currentDoc.titleAuto = currentTitleAuto;
           currentDoc.content = pageContents.kannada;
           currentDoc.contentMalayalam = pageContents.malayalam;
           currentDoc.contentEnglish = pageContents.english;
-          TypeifaStorage.updateDocument(currentDoc.id, { title: currentDoc.title, content: currentDoc.content, contentMalayalam: currentDoc.contentMalayalam, contentEnglish: currentDoc.contentEnglish });
+          TypeifaStorage.updateDocument(currentDoc.id, { title: currentDoc.title, titleAuto: currentTitleAuto, content: currentDoc.content, contentMalayalam: currentDoc.contentMalayalam, contentEnglish: currentDoc.contentEnglish });
           if (saveStatus) saveStatus.textContent = 'Saved ✓';
         } finally {
           isSaving = false;
@@ -38751,7 +38805,7 @@ const MalayalamEngine = (() => {
         if (document.visibilityState === 'hidden') saveDocumentNow();
       });
 
-      docTitleInput.addEventListener('input', triggerAutoSave);
+      docTitleInput.addEventListener('input', () => { currentTitleAuto = false; if (currentDoc) currentDoc.titleAuto = false; triggerAutoSave(); });
       document.getElementById('header-rename-btn')?.addEventListener('click', () => { docTitleInput.focus(); docTitleInput.select(); });
 
       function renderDocumentList() {
@@ -38820,9 +38874,11 @@ const MalayalamEngine = (() => {
                   if (isSaved) return;
                   isSaved = true;
                   const newName = inlineInput.value.trim() || safeTitle;
-                  TypeifaStorage.updateDocument(doc.id, { title: newName });
+                  TypeifaStorage.updateDocument(doc.id, { title: newName, titleAuto: false });
                   if (currentDoc && doc.id === currentDoc.id) {
                     currentDoc.title = newName;
+                    currentDoc.titleAuto = false;
+                    currentTitleAuto = false;
                     docTitleInput.value = newName;
                   }
                   renderDocumentList();
@@ -39087,8 +39143,7 @@ const MalayalamEngine = (() => {
           return;
         }
         saveDocumentNow();
-        const docCount = TypeifaStorage.getAllDocuments().filter(d => !d.isTrash).length + 1;
-        const newDoc = TypeifaStorage.createDocument(`File ${docCount}`);
+        const newDoc = TypeifaStorage.createDocument('Untitled Document');
         loadDocumentToEditor(newDoc);
         showToast('Created New Document ✨');
       });
