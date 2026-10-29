@@ -37792,6 +37792,42 @@ zwingli=ಜ್ವಿಂಗ್ಲೈ`;
         }
         return list.slice(0, 7);
       }
+      // Google Input Tools Kannada (same pattern as Malayalam, itc=kn-t-i0-und).
+      // Verified 2026-10-29: kannada -> ಕನ್ನಡ, namaskara -> ನಮಸ್ಕಾರ,
+      // rahmani -> ರಹ್ಮಾನಿ, raheem -> ರಹೀಮ್, chennagiddiya -> ಚೆನ್ನಾಗಿದ್ದೀಯ.
+      // Primary when online, KFC (dictionary + rules) is the offline fallback.
+      // Learned preferences (including seeded names) always stay #1, like KFC step 10.
+      async function fetchGoogleKannada(word) {
+        try {
+          if (typeof fetch === 'undefined') return null;
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 1500);
+          const url = 'https://inputtools.google.com/request?text=' + encodeURIComponent(word) + '&itc=kn-t-i0-und&num=6&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage';
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) return null;
+          const data = await res.json();
+          if (data && data[0] === 'SUCCESS' && data[1] && data[1][0] && Array.isArray(data[1][0][1])) {
+            return data[1][0][1].filter(Boolean);
+          }
+        } catch (e) {}
+        return null;
+      }
+      async function getSuggestionsWithGoogle(word) {
+        if (!word) return [];
+        if (/[\u0C80-\u0CFF]/.test(word)) return getKannadaPrefixSuggestions(word);
+        let lookupWord = word.trim();
+        if (lookupWord.length > 1 && lookupWord === lookupWord.toUpperCase() && lookupWord !== lookupWord.toLowerCase()) lookupWord = lookupWord.toLowerCase();
+        const list = [];
+        const add = (c) => { const s = sanitizeCandidate(c); if (s && list.indexOf(s) < 0) list.push(s); };
+        const prefs = getUserPrefsFor(word);
+        if (prefs) { for (let pi = 0; pi < prefs.length; pi++) add(prefs[pi]); }
+        const google = await fetchGoogleKannada(lookupWord);
+        if (google) { for (let gi = 0; gi < google.length; gi++) add(google[gi]); }
+        const kfcList = getSuggestions(word);
+        for (let ki = 0; ki < kfcList.length; ki++) add(kfcList[ki]);
+        return list.slice(0, 7);
+      }
       function getSuggestionsForTypiFa(word, onUpdateCallback) {
         if (!word) return [];
         if (/[\u0C80-\u0CFF]/.test(word)) return getKannadaPrefixSuggestions(word);
@@ -37812,7 +37848,7 @@ zwingli=ಜ್ವಿಂಗ್ಲೈ`;
         }
         return sb;
       }
-      return { transliterateWord: ruleTransliterate, getSuggestions: getSuggestionsForTypiFa, transliterateText: transliterateText, ruleTransliterate: ruleTransliterate, getKannadaPrefixSuggestions: getKannadaPrefixSuggestions, combineSandhi: combineSandhi, learnUserPreference: learnUserPreference, learnKannadaWord: learnKannadaWord, getUserPrefsFor: getUserPrefsFor };
+      return { transliterateWord: ruleTransliterate, getSuggestions: getSuggestionsForTypiFa, getSuggestionsWithGoogle: getSuggestionsWithGoogle, transliterateText: transliterateText, ruleTransliterate: ruleTransliterate, getKannadaPrefixSuggestions: getKannadaPrefixSuggestions, combineSandhi: combineSandhi, learnUserPreference: learnUserPreference, learnKannadaWord: learnKannadaWord, getUserPrefsFor: getUserPrefsFor };
     })();
 
 
@@ -38280,14 +38316,9 @@ const MalayalamEngine = (() => {
           // Malayalam: Google Input Tools API first, rule fallback if offline/blocked.
           candidates = await MalayalamEngine.getSuggestions(activeWord);
         } else {
-          candidates = await KannadaEngine.getSuggestions(activeWord, (apiCandidates) => {
-            const currentWordInfo = getWordAtCaret(editor.value, editor.selectionStart);
-            if (currentWordInfo && currentWordInfo.word.toLowerCase() === activeWord.toLowerCase() && apiCandidates && apiCandidates.length > 0) {
-              candidates = apiCandidates;
-              selectedCandidateIndex = 0;
-              showSuggestions(candidates);
-            }
-          });
+          // Kannada: Google Input Tools API first (same as Malayalam), KFC fallback.
+          // getSuggestionsWithGoogle already puts learned prefs first.
+          candidates = await KannadaEngine.getSuggestionsWithGoogle(activeWord);
         }
 
         if (candidates && candidates.length > 0) { selectedCandidateIndex = 0; showSuggestions(candidates); }
@@ -38584,16 +38615,22 @@ const MalayalamEngine = (() => {
           const latinMatch = textBeforeCaret.match(/[A-Za-z~]+$/);
           if (latinMatch) {
             const latinWord = latinMatch[0];
-            const sugs = KannadaEngine.getSuggestions(latinWord);
-            const top = sugs && sugs.length > 0 ? sugs[0] : null;
-            if (top && /[\u0C80-\u0CFF]/.test(top) && top.toLowerCase() !== latinWord.toLowerCase()) {
-              e.preventDefault();
-              activeWord = latinWord;
-              activeWordStart = editor.selectionStart - latinWord.length;
-              activeWordEnd = editor.selectionStart;
-              applyCandidate(top);
-              return;
-            }
+            e.preventDefault();
+            KannadaEngine.getSuggestionsWithGoogle(latinWord).then((sugs) => {
+              const top = sugs && sugs.length > 0 ? sugs[0] : null;
+              if (top && /[\u0C80-\u0CFF]/.test(top) && top.toLowerCase() !== latinWord.toLowerCase()) {
+                activeWord = latinWord;
+                activeWordStart = editor.selectionStart - latinWord.length;
+                activeWordEnd = editor.selectionStart;
+                applyCandidate(top);
+              } else {
+                // No Kannada candidate: insert a single space, as typed.
+                const _t = editor.value; const _c = editor.selectionStart;
+                editor.value = _t.slice(0, _c) + ' ' + _t.slice(_c);
+                editor.setSelectionRange(_c + 1, _c + 1);
+              }
+            }).catch(() => {});
+            return;
           } else {
             // KFC KeyDown: Space right after a completed Kannada word learns it.
             const knMatch = textBeforeCaret.match(/[\u0C80-\u0CFF]+$/);
