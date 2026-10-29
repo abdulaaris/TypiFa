@@ -387,6 +387,11 @@
           <span class="hidden md:inline">Export</span>
         </button>
 
+        <button id="kanvarter-btn" type="button" class="p-1.5 sm:p-2 rounded-lg bg-gradient-to-r from-amber-500 to-red-500 hover:from-amber-400 hover:to-red-400 text-white transition-all shadow-md shadow-red-500/30 flex items-center gap-1.5 text-xs font-semibold cursor-pointer" title="Open KanVarter inside TypiFa">
+          <i data-lucide="languages" class="w-4 h-4"></i>
+          <span class="hidden md:inline">KanVarter</span>
+        </button>
+
         <div class="h-5 w-[1px] bg-slate-800 mx-0.5"></div>
 
         <button id="quick-theme-toggle-btn" class="p-1.5 sm:p-2 rounded-lg hover:bg-slate-800/60 text-amber-400 hover:text-amber-300 transition-colors" title="Toggle Dark / Light Theme">
@@ -1736,6 +1741,39 @@
 
       initApp();
     });
+  </script>
+
+  <!-- KANVARTER EMBEDDED PANEL: entire KanVarter website inside TypiFa, no new browser tab -->
+  <div id="kanvarter-panel" class="fixed inset-0 z-[60] hidden flex-col bg-slate-950">
+    <div class="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-800 bg-slate-950 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-gradient-to-r from-amber-500 to-red-500 flex items-center justify-center text-white text-sm font-bold shrink-0">ಕ</span>
+        <span class="text-sm font-bold text-slate-100 truncate">KanVarter</span>
+        <span class="hidden sm:inline text-xs text-slate-400">Kannada + Malayalam Converter</span>
+      </div>
+      <button id="kanvarter-close-btn" type="button" class="p-1.5 sm:p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0" title="Back to TypiFa">
+        <span>&larr;</span><span>Back to TypiFa</span>
+      </button>
+    </div>
+    <iframe id="kanvarter-frame" title="KanVarter website" class="flex-1 w-full border-0 bg-white" allow="clipboard-write"></iframe>
+  </div>
+  <script>
+    (function(){
+      var btn=document.getElementById('kanvarter-btn');
+      var panel=document.getElementById('kanvarter-panel');
+      var frame=document.getElementById('kanvarter-frame');
+      var closeBtn=document.getElementById('kanvarter-close-btn');
+      if(btn && panel){
+        btn.addEventListener('click', function(){
+          if(frame && !frame.getAttribute('src')){ frame.setAttribute('src','https://kanvarter.vercel.app/'); }
+          panel.classList.remove('hidden'); panel.classList.add('flex');
+          if(window.lucide){ try{ lucide.createIcons(); }catch(e){} }
+        });
+      }
+      if(closeBtn && panel){
+        closeBtn.addEventListener('click', function(){ panel.classList.add('hidden'); panel.classList.remove('flex'); });
+      }
+    })();
   </script>
 </body>
 </html>
